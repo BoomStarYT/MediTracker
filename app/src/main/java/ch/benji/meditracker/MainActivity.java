@@ -2,6 +2,7 @@ package ch.benji.meditracker;
 
 import android.annotation.SuppressLint;
 import android.content.Intent;
+import android.graphics.Color;
 import android.content.SharedPreferences;
 import android.net.Uri;
 import android.os.Bundle;
@@ -19,6 +20,11 @@ import androidx.activity.OnBackPressedCallback;
 import androidx.activity.result.ActivityResultLauncher;
 import androidx.activity.result.contract.ActivityResultContracts;
 import androidx.appcompat.app.AppCompatActivity;
+import androidx.core.view.Insets;
+import androidx.core.view.ViewCompat;
+import androidx.core.view.WindowCompat;
+import androidx.core.view.WindowInsetsCompat;
+import androidx.core.view.WindowInsetsControllerCompat;
 import androidx.webkit.WebViewAssetLoader;
 
 import org.json.JSONObject;
@@ -70,6 +76,11 @@ public class MainActivity extends AppCompatActivity {
   protected void onCreate(Bundle state) {
     super.onCreate(state);
     sp = getSharedPreferences("meditracker", MODE_PRIVATE);
+
+    // Randlos: die Seite zeichnet hinter Status- und Navigationsleiste weiter.
+    WindowCompat.setDecorFitsSystemWindows(getWindow(), false);
+    getWindow().setStatusBarColor(Color.TRANSPARENT);
+    getWindow().setNavigationBarColor(Color.TRANSPARENT);
 
     // Nach einem APK-Update ist die mitgelieferte Fassung die neuere.
     int version = appVersion();
@@ -130,6 +141,17 @@ public class MainActivity extends AppCompatActivity {
           return false;
         }
       }
+    });
+
+    // Gibt der Seite die echten Hoehen von Status- und Navigationsleiste, damit sie
+    // ihren Inhalt darunter haelt. Verlaesslicher als env(safe-area-inset-*) allein.
+    ViewCompat.setOnApplyWindowInsetsListener(web, (v, insets) -> {
+      Insets bars = insets.getInsets(WindowInsetsCompat.Type.systemBars());
+      float d = getResources().getDisplayMetrics().density;
+      String js = "document.documentElement.style.setProperty('--sat','" + (bars.top / d)
+          + "px');document.documentElement.style.setProperty('--sab','" + (bars.bottom / d) + "px')";
+      try { web.evaluateJavascript(js, null); } catch (Exception ignored) { }
+      return insets;
     });
 
     web.addJavascriptInterface(new Bridge(), "MediTracker");
@@ -306,6 +328,16 @@ public class MainActivity extends AppCompatActivity {
         o.put("running", hasDownload() ? "geladen" : "mitgeliefert");
       } catch (Exception ignored) { }
       return o.toString();
+    }
+
+    /** Die Seite meldet, ob ihre Flaeche hell ist; dann braucht es dunkle Symbole. */
+    @JavascriptInterface
+    public void barIcons(final boolean darkIcons) {
+      runOnUiThread(() -> {
+        WindowInsetsControllerCompat c = WindowCompat.getInsetsController(getWindow(), web);
+        c.setAppearanceLightStatusBars(darkIcons);
+        c.setAppearanceLightNavigationBars(darkIcons);
+      });
     }
 
     @JavascriptInterface

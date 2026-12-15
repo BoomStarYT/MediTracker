@@ -2,7 +2,7 @@
 <html lang="de">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>MediTracker</title>
 <meta name="claude:search" content="Persönlicher Medikamenten-Tagesplan mit Einnahme-Protokoll, geschätzter Wirkungskurve, Risiko-Check für Wechselwirkungen und Statistik. Man trägt Einnahmen ein, sieht was gerade wirkt und exportiert Berichte. Ruhiges, sachliches Dashboard mit farbigen Wirkstoffgruppen. Auch: Medikamenten-Tracker, Pillen-Tagebuch.">
 <link rel="manifest" href="manifest.webmanifest">
@@ -1279,7 +1279,12 @@ html[data-skin=glass] .refs{backdrop-filter:blur(26px) saturate(190%) brightness
 /* ================= Handy: enger und nichts abgeschnitten ================= */
 @media(max-width:700px){
  /* Weniger Luft zwischen allem, damit weniger gescrollt werden muss */
- .wrap{padding:12px 10px 40px}
+ /* Laeuft hinter Status- und Navigationsleiste durch; der Inhalt haelt Abstand. */
+ .wrap{padding:calc(12px + max(env(safe-area-inset-top),var(--sat,0px))) 10px 40px}
+ body{min-height:100svh}
+ html body>.tabs.bnav{padding-bottom:max(env(safe-area-inset-bottom),var(--sab,0px))!important}
+ html.hasnav .fab{bottom:calc(84px + max(env(safe-area-inset-bottom),var(--sab,0px)))}
+ html.hasnav .toast{bottom:calc(156px + max(env(safe-area-inset-bottom),var(--sab,0px)))}
  .wrap>*+*,.view>*+*,.col>*+*{margin-top:10px}
  .body{padding:11px 13px 13px}
  .card-h,details.sec>summary{padding:11px 13px;min-height:44px;flex-wrap:wrap;row-gap:2px}
@@ -2889,7 +2894,12 @@ $('catQ').oninput=renderCat;
 function applyMode(){const m=db.settings.mode||'auto',forced=m!=='auto'&&db.settings.skin!=='maximal';
   document.documentElement.style.colorScheme=forced?m:'';
   document.querySelectorAll('#modeSeg [data-mode]').forEach(b=>b.classList.toggle('on',b.dataset.mode===m));
-  requestAnimationFrame(()=>{const mt=document.querySelector('meta[name=theme-color]');if(mt)mt.content=getComputedStyle(document.body).backgroundColor})}
+  requestAnimationFrame(()=>{const bg=getComputedStyle(document.body).backgroundColor;
+    const mt=document.querySelector('meta[name=theme-color]');if(mt)mt.content=bg;
+    /* Helle Fläche heisst dunkle Symbole in den Systemleisten und umgekehrt. */
+    try{if(window.MediTracker&&MediTracker.barIcons){const c=(bg.match(/[\d.]+/g)||[0,0,0]).slice(0,3).map(Number);
+      const f=v=>{v/=255;return v<=.03928?v/12.92:Math.pow((v+.055)/1.055,2.4)};
+      MediTracker.barIcons(.2126*f(c[0])+.7152*f(c[1])+.0722*f(c[2])>.42)}}catch(e){}})}
 document.querySelectorAll('#modeSeg [data-mode]').forEach(b=>b.onclick=()=>{db.settings.mode=b.dataset.mode;save();applyMode();
   if(view==='today')draw();else if(view==='stats')renderStats()});
 applyMode();
