@@ -1267,6 +1267,35 @@ html[data-skin=glass] .refs{backdrop-filter:blur(26px) saturate(190%) brightness
  .nowgrid .nowt{font-size:11px;gap:6px}
  html[data-skin=minimal] .nowgrid .nowt{letter-spacing:.04em}
 }
+/* ================= Handy: enger und nichts abgeschnitten ================= */
+@media(max-width:700px){
+ /* Weniger Luft zwischen allem, damit weniger gescrollt werden muss */
+ .wrap{padding:12px 10px 40px}
+ .wrap>*+*,.view>*+*,.col>*+*{margin-top:10px}
+ .body{padding:11px 13px 13px}
+ .card-h,details.sec>summary{padding:11px 13px;min-height:44px;flex-wrap:wrap;row-gap:2px}
+ /* Zusatztext im Kartenkopf kommt auf eine eigene Zeile, statt abgeschnitten zu werden */
+ .card-h .sub,#cvSub{flex:1 1 100%;white-space:normal;overflow:visible;text-overflow:clip;order:9;margin:0}
+ /* Eintragen-Knopf nur als Zeichen: verdeckt weniger und bleibt gut erreichbar */
+ .fab{padding:0 18px;gap:0;height:54px;min-height:54px}
+ .fab span{max-width:0;opacity:0}
+ /* Zeitleiste: mehr vom Tag sichtbar, weniger seitliches Wischen */
+ #fig>svg{width:max(100%,540px)}
+ /* Mittel-Katalog kompakt: die lange Beschreibung steckt in «Details» */
+ .mcard{padding:11px 13px;gap:7px}
+ .mcard>p{display:none}
+ .mcard .mh .sub{min-height:0}
+ .mcard .acts{padding-top:0}
+}
+@media(max-width:560px){
+ /* Mittelnamen dürfen umbrechen statt abzubrechen */
+ .nowt{align-items:flex-start}
+ .nowt>span:first-child{white-space:normal;overflow:visible;text-overflow:clip;min-width:0;hyphens:auto;overflow-wrap:break-word}
+ .nowt>span:last-child{padding-left:2px}
+ .nowgrid{gap:7px}
+ .nowit{padding:10px 11px;gap:5px}
+ .nowv{font-size:22px}
+}
 </style>
 </head>
 <body>
@@ -3099,6 +3128,13 @@ function appIcon(){const c=document.createElement('canvas');c.width=c.height=256
 const tick=()=>{const n=new Date();$('clock').innerHTML=String(n.getHours()).padStart(2,'0')+':'+String(n.getMinutes()).padStart(2,'0')+'<small>'+String(n.getSeconds()).padStart(2,'0')+'</small>'};tick();setInterval(tick,1000);
 setInterval(()=>{if(cur===iso(new Date())&&view==='today'){renderNow();draw();renderN()}},60000);
 fillSettings();applyLook();buildPick();mgOpts();drawCollage();setView('today');
+/* Zugeklappte Abschnitte merken. Auf dem Handy startet die Zeitleiste zugeklappt,
+   weil sie viel Platz braucht; einmal aufklappen genuegt, dann bleibt sie offen. */
+(()=>{let st={};try{st=JSON.parse(localStorage.getItem('mt-sec')||'{}')}catch(e){}
+ const eng=matchMedia('(max-width:700px)').matches;
+ document.querySelectorAll('details.sec[id]').forEach(d=>{
+  if(d.id in st)d.open=!!st[d.id];else if(eng&&d.id==='tlBox')d.open=false;
+  d.addEventListener('toggle',()=>{st[d.id]=d.open;try{localStorage.setItem('mt-sec',JSON.stringify(st))}catch(e){}})})})();
 
 if(location.hostname.endsWith('github.io')&&'serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
 
