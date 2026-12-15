@@ -1294,6 +1294,19 @@ html[data-skin=glass] .refs{backdrop-filter:blur(26px) saturate(190%) brightness
  .mcard .acts{padding-top:0}
 }
 @media(max-width:560px){
+ /* Haelt die Planzeilen auch bei grosser Systemschrift lesbar: die Abstaende wachsen
+    mit der Schrift, die Uhrzeit bricht nie um, und die Knoepfe rutschen notfalls
+    in die naechste Zeile, statt sich zu ueberlagern. */
+ .row,.row.sw>.rin{gap:3px .75em;flex-wrap:wrap;align-content:center}
+ .row b,.row.sw>.rin b{min-width:3.4em;white-space:nowrap}
+ .row .grow{flex:1 1 4em;white-space:normal;line-height:1.3;overflow:visible;text-overflow:clip}
+ .row .taken{flex:0 0 auto;white-space:nowrap}
+ .row button:not(.x):not(.medlink){max-width:100%}
+ /* Beim Wischen wird seitlich abgeschnitten, nach unten darf die Zeile wachsen */
+ .row.sw{overflow:visible clip}
+ /* Meldung unten passt sich der Breite an, statt abgeschnitten zu werden */
+ .toast{max-width:calc(100vw - 20px);flex-wrap:wrap;row-gap:6px}
+
  /* Mittelnamen dürfen umbrechen statt abzubrechen */
  .nowt{align-items:flex-start}
  .nowt>span:first-child{white-space:normal;overflow:visible;text-overflow:clip;min-width:0;hyphens:auto;overflow-wrap:break-word}
