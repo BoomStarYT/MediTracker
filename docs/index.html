@@ -1184,6 +1184,9 @@ html[data-skin=liquid] body::before{animation:none!important;will-change:auto}
 html[data-skin=liquid] :is(.box,.appbar,.asheet,#pPanel,#mdSheet,.tpinfo,.cvtip,.toast){backdrop-filter:blur(10px) saturate(160%)!important;-webkit-backdrop-filter:blur(10px) saturate(160%)!important}
 html[data-skin=liquid] .box :is(.box){backdrop-filter:none!important}
 html[data-skin=liquid] body>.tabs.bnav{backdrop-filter:blur(12px) saturate(170%)!important}
+/* Die Meldung erbt im Liquid-Stil den Kartenhintergrund, darum hier auch die Schriftfarbe. */
+html[data-skin=liquid] .toast{color:var(--ink)!important}
+html[data-skin=liquid] .toast button{color:var(--ink);border-color:color-mix(in srgb,var(--ink) 32%,transparent);background:color-mix(in srgb,var(--ink) 7%,transparent)}
 html[data-skin=liquid] .fab{backdrop-filter:blur(12px) saturate(170%)!important}
 
 /* Liquid: Karten ohne Live-Weichzeichner (statt dessen getöntes Glas), nur Leiste, Knopf und Fenster echt */
@@ -1305,7 +1308,9 @@ html[data-skin=glass] .refs{backdrop-filter:blur(26px) saturate(190%) brightness
  /* Beim Wischen wird seitlich abgeschnitten, nach unten darf die Zeile wachsen */
  .row.sw{overflow:visible clip}
  /* Meldung unten passt sich der Breite an, statt abgeschnitten zu werden */
- .toast{max-width:calc(100vw - 20px);flex-wrap:wrap;row-gap:6px}
+ .toast{max-width:calc(100vw - 20px);min-width:min(300px,calc(100vw - 20px));flex-wrap:wrap;row-gap:6px;justify-content:flex-end}
+ .toast>:first-child{flex:1 1 auto;min-width:0;overflow-wrap:anywhere;text-align:left}
+ .toast button{flex:0 0 auto;white-space:nowrap}
 
  /* Mittelnamen dürfen umbrechen statt abzubrechen */
  .nowt{align-items:flex-start}
