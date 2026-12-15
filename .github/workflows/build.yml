@@ -25,6 +25,14 @@ jobs:
       - name: APK bauen
         run: gradle --no-daemon assembleDebug
 
+      - name: APK pruefen
+        run: |
+          APK=app/build/outputs/apk/debug/app-debug.apk
+          ls -lh "$APK"
+          unzip -l "$APK" | grep -E 'assets/' || true
+          unzip -l "$APK" | grep -q 'assets/index.html' \
+            || { echo "FEHLER: assets/index.html fehlt im APK"; exit 1; }
+
       - name: APK hochladen
         uses: actions/upload-artifact@v4
         with:
