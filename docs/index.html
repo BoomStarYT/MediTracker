@@ -1381,6 +1381,13 @@ html[data-skin=glass] .refs{backdrop-filter:blur(26px) saturate(190%) brightness
     <input type="file" id="imFile" accept=".json,.csv,application/json,text/csv" hidden>
     <div id="imOut"></div>
     <div class="pgt" style="margin-top:14px">Oder Protokoll-Text einfügen</div><textarea id="imTxt2" placeholder="z. B. 2026-12-01: 70 mg genommen (09:29 20 mg, 10:06 10 mg) · Konzentration 4/5"></textarea><div class="adds"><button type="button" id="imTxtGo">Text prüfen</button></div><div id="imTxtOut"></div></div>
+   <div class="pgrp"><div class="pgt">Online-Ablage für PC und Handy</div>
+    <div class="info" style="margin-top:0" id="gsState">Nicht eingerichtet – die Daten liegen nur auf diesem Gerät.</div>
+    <label class="f">GitHub-Schlüssel <input type="password" id="gsTok" autocomplete="off" placeholder="ghp_…" style="max-width:190px;font-size:12px"></label>
+    <label class="f">Passwort zum Verschlüsseln <input type="password" id="gsPw" autocomplete="off" style="max-width:190px;font-size:12px"></label>
+    <label class="f">Ablage-Kennung <input type="text" id="gsId" autocomplete="off" placeholder="entsteht beim ersten Mal" style="max-width:190px;font-size:12px"></label>
+    <div class="adds"><button class="pri" type="button" id="gsOn">Verbinden</button><button type="button" id="gsPull">Jetzt abgleichen</button><button type="button" id="gsOff">Trennen</button></div>
+    <div class="info">Legt eine verschlüsselte Datei in einem privaten Gist deines GitHub-Kontos ab und hält sie aktuell. Den Schlüssel erstellst du auf github.com/settings/tokens als klassischen Token mit der einen Berechtigung «gist». Auf dem zweiten Gerät dieselben drei Angaben eintragen – die Ablage-Kennung erscheint hier, sobald das erste Gerät verbunden ist. Ohne dein Passwort ist die Datei auch für GitHub unlesbar; vergisst du es, sind die Daten dort verloren.</div></div>
    <div class="pgrp"><div class="pgt">Bisherige Importe</div>
     <div id="impLog"></div>
     <div class="adds" id="impClearRow" hidden><button type="button" id="impClear">Liste leeren</button></div></div>
@@ -2132,7 +2139,7 @@ try{const s=JSON.parse(localStorage.getItem(KEY));if(s&&s.days){db={settings:{..
 if(!db.settings.v3){db.settings.v3=1;for(const d of Object.values(db.days))for(const x of d.doses||[])if(x.type==='sr')x.type='ir'}
 if(!db.settings.v4){db.settings.v4=1;for(const d of Object.values(db.days))for(const x of d.doses||[])if(x.type==='thcb'&&Number(x.mg)>=5)x.mg=Number(x.mg)/1000}
 if(!Array.isArray(db.settings.pins))db.settings.pins=[];
-const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(db))}catch(e){toast('Speicher voll: bitte Sicherung exportieren',null)};if(typeof queueSync==='function')queueSync()};
+const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(db))}catch(e){toast('Speicher voll: bitte Sicherung exportieren',null)};if(typeof queueSync==='function')queueSync();if(typeof gQueue==='function')gQueue()};
 const $=id=>document.getElementById(id);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const toMin=t=>{const[h,m]=String(t||'0:0').split(':').map(Number);return h*60+(m||0)};
@@ -2958,12 +2965,18 @@ function readImport(file){const r=new FileReader();r.onload=()=>{try{const txt=S
    $('imNo').onclick=()=>{pending=null;$('imOut').innerHTML=''};$('imGo').onclick=()=>doImport(mode)}
   catch(err){$('imOut').innerHTML=`<div class="imp" style="color:var(--krit)">Datei nicht lesbar: ${esc(err.message)}</div>`}};r.readAsText(file)}
 function normDay(D){return{focus:Array.isArray(D.focus)?D.focus:[],doses:Array.isArray(D.doses)?D.doses.filter(d=>d&&d.time).map(d=>({...d,id:d.id||uid(),type:MED[d.type]?d.type:'ir'})):[],fokus:D.fokus||0,schlaf:D.schlaf||0,stimmung:D.stimmung||0,appetit:D.appetit||0,se:Array.isArray(D.se)?D.se:[],puls:D.puls||'',sys:D.sys||'',dia:D.dia||'',note:D.note||''}}
+/* Fügt fremde Tage zu den eigenen dazu, ohne etwas zu überschreiben.
+   Doppelte Einnahmen (gleiche Zeit, gleiches Mittel, gleiche Menge) werden übersprungen. */
+function mergeDays(src){let add=0;
+  for(const[k,D0]of Object.entries(src||{})){if(!/^\d{4}-\d\d-\d\d$/.test(k))continue;const D=normDay(D0),X=day(k);
+    const used=new Set();D.doses.forEach(d=>{const hit=X.doses.find(x=>!used.has(x)&&x.time===d.time&&T(x)===T(d)&&Number(x.mg)===Number(d.mg));if(hit)used.add(hit);else{const nd={...d,id:uid()};X.doses.push(nd);used.add(nd);add++}});
+    D.focus.forEach(f=>{if(!X.focus.some(x=>x.from===f.from&&x.to===f.to))X.focus.push({...f,id:uid()})});
+    ['fokus','schlaf','stimmung','appetit','puls','sys','dia','note'].forEach(a=>{if(!X[a]&&D[a])X[a]=D[a]});
+    if(D.se.length)X.se=[...new Set([...(X.se||[]),...D.se])]}
+  return add}
 function doImport(mode){if(!pending)return;const old=JSON.parse(JSON.stringify(db));let add=0;
   if(mode==='replace'){db.days={};for(const[k,D]of Object.entries(pending.days))if(/^\d{4}-\d\d-\d\d$/.test(k)){db.days[k]=normDay(D);add+=db.days[k].doses.length}if(pending.settings)db.settings={...DEF,...pending.settings,v3:1}}
-  else for(const[k,D0]of Object.entries(pending.days)){if(!/^\d{4}-\d\d-\d\d$/.test(k))continue;const D=normDay(D0),X=day(k);
-    {const used=new Set();D.doses.forEach(d=>{const hit=X.doses.find(x=>!used.has(x)&&x.time===d.time&&T(x)===T(d)&&Number(x.mg)===Number(d.mg));if(hit)used.add(hit);else{const nd={...d,id:uid()};X.doses.push(nd);used.add(nd);add++}})}
-    D.focus.forEach(f=>{if(!X.focus.some(x=>x.from===f.from&&x.to===f.to))X.focus.push({...f,id:uid()})});
-    ['fokus','schlaf','stimmung','appetit','puls','sys','dia','note'].forEach(a=>{if(!X[a]&&D[a])X[a]=D[a]});if(D.se.length)X.se=[...new Set([...(X.se||[]),...D.se])]}
+  else add+=mergeDays(pending.days);
   const P=pending;pending=null;$('imOut').innerHTML='';logImport(P,mode,add);save();fillSettings();renderAll();renderDInfo();toast(`${add} Einnahmen importiert`,()=>{db=old;save();renderImports();renderAll()})}
 /* Haelt fest, was wann aus welcher Datei uebernommen wurde. */
 function logImport(P,mode,add){const L=db.settings.imports=db.settings.imports||[];
@@ -2976,6 +2989,14 @@ function renderImports(){const b=$('impLog');if(!b)return;const L=db.settings.im
     :'<div class="info" style="margin-top:0">Noch nichts importiert.</div>'}
 $('imFile').onchange=e=>{const f=e.target.files[0];if(f)readImport(f);e.target.value=''};
 $('imPick').onclick=()=>$('imFile').click();
+$('gsOn').onclick=async()=>{const t=$('gsTok').value.trim(),w=$('gsPw').value,i=$('gsId').value.trim();
+  if(!t||!w){gSet('Bitte Schlüssel und Passwort ausfüllen.');return}
+  G={token:t,pw:w,id:i||null,at:(G&&G.at)||0};gSave();
+  if(G.id)await gPull();else await gPush();gFill()};
+$('gsPull').onclick=()=>{if(!gOn()){gSet('Erst verbinden.');return}G.id?gPull():gPush()};
+$('gsOff').onclick=()=>{G=null;try{localStorage.removeItem(GK)}catch(e){}
+  $('gsTok').value='';$('gsPw').value='';$('gsId').value='';
+  gSet('Getrennt – die Daten liegen wieder nur auf diesem Gerät. Die Ablage bei GitHub bleibt bestehen.')};
 $('impClear').onclick=()=>{db.settings.imports=[];save();renderImports();toast('Liste geleert',null)};
 {const dz=$('drop');['dragenter','dragover'].forEach(ev=>dz.addEventListener(ev,e=>{e.preventDefault();dz.classList.add('over')}));['dragleave','drop'].forEach(ev=>dz.addEventListener(ev,e=>{e.preventDefault();dz.classList.remove('over')}));dz.addEventListener('drop',e=>{const f=e.dataTransfer.files[0];if(f)readImport(f)})}
 function parseProto(txt){const days={},skip=[];let n=0;const names=TYPES.map(t=>[t,MED[t].n.toLowerCase()]).sort((a,b)=>b[1].length-a[1].length);
@@ -3020,6 +3041,58 @@ function queueSync(){if(!col)return;setSync('Synchronisiere …');clearTimeout(s
      if(k==='settings'){db.settings={...DEF,...v};ch=true}else if(k.startsWith('d-')&&v&&Array.isArray(v.doses)){db.days[k.slice(2)]=v;ch=true}synced[k]=j}
     if(!snap.metadata.fromCache){if(firstSnap){firstSnap=false;flush()}else setSync('Synchronisiert mit deinem Claude-Konto ✓')}
     if(ch){try{localStorage.setItem(KEY,JSON.stringify(db))}catch(e){}renderAll()}},()=>{col=null;setSync('Gespeichert auf diesem Gerät')})}catch(e){setSync('Gespeichert auf diesem Gerät')}})();
+
+/* ================= Online-Ablage: verschlüsseltes privates Gist =================
+   Zugangsschlüssel und Passwort bleiben auf dem Gerät. Hochgeladen wird nur ein
+   mit AES-GCM verschlüsselter Block; der Schlüssel dafür entsteht aus dem Passwort. */
+const GK='mt-gist',GFILE='meditracker.json';
+let G=null;try{G=JSON.parse(localStorage.getItem(GK)||'null')}catch(e){}
+let gBusy=false,gAgain=false,gT=null;
+const gOn=()=>!!(G&&G.token&&G.pw);
+const gSave=()=>{try{localStorage.setItem(GK,JSON.stringify(G))}catch(e){}};
+const gSet=t=>{const e=$('gsState');if(e)e.textContent=t};
+const gTime=t=>new Date(t).toLocaleString('de-CH',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'});
+const b64=b=>btoa(String.fromCharCode(...new Uint8Array(b)));
+const unb64=s=>Uint8Array.from(atob(s),c=>c.charCodeAt(0));
+async function gKey(pw,salt){const m=await crypto.subtle.importKey('raw',new TextEncoder().encode(pw),'PBKDF2',false,['deriveKey']);
+  return crypto.subtle.deriveKey({name:'PBKDF2',salt,iterations:200000,hash:'SHA-256'},m,{name:'AES-GCM',length:256},false,['encrypt','decrypt'])}
+async function gEnc(obj,pw){const salt=crypto.getRandomValues(new Uint8Array(16)),iv=crypto.getRandomValues(new Uint8Array(12));
+  const k=await gKey(pw,salt),ct=await crypto.subtle.encrypt({name:'AES-GCM',iv},k,new TextEncoder().encode(JSON.stringify(obj)));
+  return JSON.stringify({v:1,alg:'AES-GCM + PBKDF2',at:Date.now(),salt:b64(salt),iv:b64(iv),data:b64(ct)},null,0)}
+async function gDec(txt,pw){const o=JSON.parse(txt);if(!o||!o.data)throw new Error('unbekanntes Format');
+  const k=await gKey(pw,unb64(o.salt));
+  const pt=await crypto.subtle.decrypt({name:'AES-GCM',iv:unb64(o.iv)},k,unb64(o.data));
+  return JSON.parse(new TextDecoder().decode(pt))}
+async function gApi(path,opt){const r=await fetch('https://api.github.com'+path,{...opt,
+   headers:{Authorization:'Bearer '+G.token,Accept:'application/vnd.github+json','Content-Type':'application/json'}});
+  if(r.status===401)throw new Error('Schlüssel ungültig');
+  if(r.status===404)throw new Error('Ablage nicht gefunden');
+  if(!r.ok)throw new Error('GitHub meldet '+r.status);
+  return r.json()}
+async function gPush(){if(!gOn())return;if(gBusy){gAgain=true;return}gBusy=true;
+  try{gSet('Lade hoch …');
+    const files={};files[GFILE]={content:await gEnc({settings:db.settings,days:db.days},G.pw)};
+    if(G.id)await gApi('/gists/'+G.id,{method:'PATCH',body:JSON.stringify({files})});
+    else{const g=await gApi('/gists',{method:'POST',body:JSON.stringify({description:'MediTracker – verschlüsselte Daten',public:false,files})});
+      G.id=g.id;const f=$('gsId');if(f)f.value=g.id}
+    G.at=Date.now();gSave();gSet('Gesichert ✓ '+gTime(G.at))}
+  catch(e){gSet('Nicht hochgeladen: '+(e.message||e))}
+  gBusy=false;if(gAgain){gAgain=false;gPush()}}
+async function gPull(){if(!gOn()||!G.id)return;
+  try{gSet('Gleiche ab …');const g=await gApi('/gists/'+G.id,{});
+    const f=g.files&&g.files[GFILE];if(!f)throw new Error('Datei fehlt in der Ablage');
+    let txt=f.content;if(f.truncated&&f.raw_url)txt=await (await fetch(f.raw_url)).text();
+    let body;try{body=await gDec(txt,G.pw)}catch(e){throw new Error('Passwort passt nicht zu dieser Ablage')}
+    const add=mergeDays(body.days);
+    if(body.settings){const keep=db.settings.imports;db.settings={...db.settings,...body.settings};db.settings.imports=keep}
+    save();fillSettings();renderAll();renderDInfo();renderImports();
+    gSet(add?`${add} Einnahmen vom anderen Gerät übernommen · ${gTime(Date.now())}`:'Alles auf demselben Stand · '+gTime(Date.now()));
+    gPush()}
+  catch(e){gSet('Nicht abgeglichen: '+(e.message||e))}}
+function gQueue(){if(!gOn())return;clearTimeout(gT);gT=setTimeout(gPush,2500)}
+function gFill(){if(!$('gsTok'))return;
+  $('gsTok').value=G&&G.token?G.token:'';$('gsPw').value=G&&G.pw?G.pw:'';$('gsId').value=G&&G.id?G.id:'';
+  if(gOn())gSet(G.at?'Verbunden · zuletzt gesichert '+gTime(G.at):'Verbunden');}
 
 /* ================= Interaktion ================= */
 const RM=matchMedia('(prefers-reduced-motion: reduce)');
@@ -3153,7 +3226,8 @@ function appIcon(){const c=document.createElement('canvas');c.width=c.height=256
 /* ================= Start ================= */
 const tick=()=>{const n=new Date();$('clock').innerHTML=String(n.getHours()).padStart(2,'0')+':'+String(n.getMinutes()).padStart(2,'0')+'<small>'+String(n.getSeconds()).padStart(2,'0')+'</small>'};tick();setInterval(tick,1000);
 setInterval(()=>{if(cur===iso(new Date())&&view==='today'){renderNow();draw();renderN()}},60000);
-fillSettings();applyLook();buildPick();mgOpts();drawCollage();renderImports();setView('today');
+fillSettings();applyLook();buildPick();mgOpts();drawCollage();renderImports();gFill();setView('today');
+if(gOn()&&G.id)gPull();
 /* App-Updates: nur in der Android-Huelle sichtbar, die das Objekt MediTracker bereitstellt. */
 (()=>{const B=window.MediTracker,g=$('updGrp');if(!B||!g)return;g.hidden=false;
  const txt=$('updTxt'),box=$('updAuto'),btn=$('updNow'),rel=$('updApply');
