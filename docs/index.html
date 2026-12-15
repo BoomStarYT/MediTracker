@@ -1267,6 +1267,12 @@ html[data-skin=glass] .refs{backdrop-filter:blur(26px) saturate(190%) brightness
  .nowgrid .nowt{font-size:11px;gap:6px}
  html[data-skin=minimal] .nowgrid .nowt{letter-spacing:.04em}
 }
+/* Uebersicht der bisherigen Importe */
+.implist{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:6px}
+.implist li{display:flex;flex-direction:column;gap:1px;padding:9px 11px;border:1px solid var(--line);border-radius:10px;background:var(--card2)}
+.implist b{font:600 13.5px var(--fb);overflow-wrap:anywhere}
+.implist span{font-size:12px;color:var(--mut)}
+
 /* ================= Handy: enger und nichts abgeschnitten ================= */
 @media(max-width:700px){
  /* Weniger Luft zwischen allem, damit weniger gescrollt werden muss */
@@ -1370,10 +1376,14 @@ html[data-skin=glass] .refs{backdrop-filter:blur(26px) saturate(190%) brightness
      <button type="button" id="exPrint"><b>Statistik-Bericht</b><small>Drucken oder als PDF sichern</small></button>
     </div></div>
    <div class="pgrp"><div class="pgt">Importieren</div>
+    <div class="adds" style="margin-bottom:8px"><button class="pri" type="button" id="imPick">Sicherung vom Gerät wählen</button></div>
     <label class="drop" id="drop" for="imFile"><b>Datei wählen oder hierher ziehen</b><br>.json-Sicherung oder .csv mit Einnahmen aus dieser App</label>
     <input type="file" id="imFile" accept=".json,.csv,application/json,text/csv" hidden>
     <div id="imOut"></div>
     <div class="pgt" style="margin-top:14px">Oder Protokoll-Text einfügen</div><textarea id="imTxt2" placeholder="z. B. 2026-12-01: 70 mg genommen (09:29 20 mg, 10:06 10 mg) · Konzentration 4/5"></textarea><div class="adds"><button type="button" id="imTxtGo">Text prüfen</button></div><div id="imTxtOut"></div></div>
+   <div class="pgrp"><div class="pgt">Bisherige Importe</div>
+    <div id="impLog"></div>
+    <div class="adds" id="impClearRow" hidden><button type="button" id="impClear">Liste leeren</button></div></div>
    <div class="pgrp"><div class="pgt">Speicher</div>
     <div class="info" style="margin-top:0" id="dInfo"></div>
     <div class="adds"><button type="button" class="danger" id="wipe">Alle Daten löschen …</button></div></div>
@@ -2940,7 +2950,7 @@ function readImport(file){const r=new FileReader();r.onload=()=>{try{const txt=S
       const se=r[ix('nebenwirkungen')];if(se)D.se=se.split(',').map(s=>s.trim()).filter(Boolean);const no=r[ix('notiz')];if(no)D.note=no})}
     else throw new Error('Spalten nicht erkannt')}
    const ks=Object.keys(days).filter(k=>/^\d{4}-\d\d-\d\d$/.test(k)).sort(),nd=ks.reduce((s,k)=>s+((days[k].doses||[]).length),0);
-   pending={days,settings,kind};
+   pending={days,settings,kind,name:file.name};
    $('imOut').innerHTML=`<div class="imp"><b>${esc(file.name)}</b> · ${kind}<br>${ks.length} Tage, ${nd} Einnahmen${ks.length?` · ${dShort(ks[0])}${ks[0].slice(0,4)} – ${dShort(ks[ks.length-1])}${ks[ks.length-1].slice(0,4)}`:''}
     <div class="segs" style="margin-top:10px" id="imMode"><button data-im="merge" class="on">Zusammenführen</button><button data-im="replace">Alles ersetzen</button></div>
     <div class="info" id="imTxt">Bestehende Einträge bleiben, doppelte werden übersprungen.</div><div class="adds"><button class="pri" id="imGo">Importieren</button><button id="imNo">Abbrechen</button></div></div>`;
@@ -2954,8 +2964,19 @@ function doImport(mode){if(!pending)return;const old=JSON.parse(JSON.stringify(d
     {const used=new Set();D.doses.forEach(d=>{const hit=X.doses.find(x=>!used.has(x)&&x.time===d.time&&T(x)===T(d)&&Number(x.mg)===Number(d.mg));if(hit)used.add(hit);else{const nd={...d,id:uid()};X.doses.push(nd);used.add(nd);add++}})}
     D.focus.forEach(f=>{if(!X.focus.some(x=>x.from===f.from&&x.to===f.to))X.focus.push({...f,id:uid()})});
     ['fokus','schlaf','stimmung','appetit','puls','sys','dia','note'].forEach(a=>{if(!X[a]&&D[a])X[a]=D[a]});if(D.se.length)X.se=[...new Set([...(X.se||[]),...D.se])]}
-  pending=null;$('imOut').innerHTML='';save();fillSettings();renderAll();renderDInfo();toast(`${add} Einnahmen importiert`,()=>{db=old})}
+  const P=pending;pending=null;$('imOut').innerHTML='';logImport(P,mode,add);save();fillSettings();renderAll();renderDInfo();toast(`${add} Einnahmen importiert`,()=>{db=old;save();renderImports();renderAll()})}
+/* Haelt fest, was wann aus welcher Datei uebernommen wurde. */
+function logImport(P,mode,add){const L=db.settings.imports=db.settings.imports||[];
+  L.unshift({at:Date.now(),name:P.name||'Datei',kind:P.kind||'Sicherung',mode:mode==='replace'?'alles ersetzt':'zusammengeführt',
+    days:Object.keys(P.days).filter(k=>/^\d{4}-\d\d-\d\d$/.test(k)).length,doses:add});
+  if(L.length>25)L.length=25;renderImports()}
+function renderImports(){const b=$('impLog');if(!b)return;const L=db.settings.imports||[],row=$('impClearRow');
+  if(row)row.hidden=!L.length;
+  b.innerHTML=L.length?`<ul class="implist">${L.map(x=>`<li><b>${esc(x.name)}</b><span>${new Date(x.at).toLocaleString('de-CH',{day:'2-digit',month:'2-digit',year:'2-digit',hour:'2-digit',minute:'2-digit'})} · ${esc(x.kind)} · ${esc(x.mode)}</span><span>${x.days} ${x.days===1?'Tag':'Tage'} gelesen, ${x.doses} Einnahmen übernommen</span></li>`).join('')}</ul>`
+    :'<div class="info" style="margin-top:0">Noch nichts importiert.</div>'}
 $('imFile').onchange=e=>{const f=e.target.files[0];if(f)readImport(f);e.target.value=''};
+$('imPick').onclick=()=>$('imFile').click();
+$('impClear').onclick=()=>{db.settings.imports=[];save();renderImports();toast('Liste geleert',null)};
 {const dz=$('drop');['dragenter','dragover'].forEach(ev=>dz.addEventListener(ev,e=>{e.preventDefault();dz.classList.add('over')}));['dragleave','drop'].forEach(ev=>dz.addEventListener(ev,e=>{e.preventDefault();dz.classList.remove('over')}));dz.addEventListener('drop',e=>{const f=e.dataTransfer.files[0];if(f)readImport(f)})}
 function parseProto(txt){const days={},skip=[];let n=0;const names=TYPES.map(t=>[t,MED[t].n.toLowerCase()]).sort((a,b)=>b[1].length-a[1].length);
   for(const line of txt.split(/\r?\n/)){const mm=line.match(/^\s*(\d{4}-\d\d-\d\d)\s*:(.*)$/);if(!mm)continue;const k=mm[1],rest=mm[2],D=days[k]||(days[k]={focus:[],doses:[]});
@@ -3132,7 +3153,7 @@ function appIcon(){const c=document.createElement('canvas');c.width=c.height=256
 /* ================= Start ================= */
 const tick=()=>{const n=new Date();$('clock').innerHTML=String(n.getHours()).padStart(2,'0')+':'+String(n.getMinutes()).padStart(2,'0')+'<small>'+String(n.getSeconds()).padStart(2,'0')+'</small>'};tick();setInterval(tick,1000);
 setInterval(()=>{if(cur===iso(new Date())&&view==='today'){renderNow();draw();renderN()}},60000);
-fillSettings();applyLook();buildPick();mgOpts();drawCollage();setView('today');
+fillSettings();applyLook();buildPick();mgOpts();drawCollage();renderImports();setView('today');
 /* App-Updates: nur in der Android-Huelle sichtbar, die das Objekt MediTracker bereitstellt. */
 (()=>{const B=window.MediTracker,g=$('updGrp');if(!B||!g)return;g.hidden=false;
  const txt=$('updTxt'),box=$('updAuto'),btn=$('updNow'),rel=$('updApply');

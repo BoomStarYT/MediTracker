@@ -7,6 +7,8 @@ import android.net.Uri;
 import android.os.Bundle;
 import android.view.View;
 import android.webkit.JavascriptInterface;
+import android.webkit.ValueCallback;
+import android.webkit.WebChromeClient;
 import android.webkit.WebResourceRequest;
 import android.webkit.WebResourceResponse;
 import android.webkit.WebSettings;
@@ -14,6 +16,8 @@ import android.webkit.WebView;
 import android.webkit.WebViewClient;
 
 import androidx.activity.OnBackPressedCallback;
+import androidx.activity.result.ActivityResultLauncher;
+import androidx.activity.result.contract.ActivityResultContracts;
 import androidx.appcompat.app.AppCompatActivity;
 import androidx.webkit.WebViewAssetLoader;
 
@@ -48,6 +52,16 @@ public class MainActivity extends AppCompatActivity {
 
   private WebView web;
   private SharedPreferences sp;
+
+  /** Wartet auf die Datei, die der Nutzer im Dateimanager antippt. */
+  private ValueCallback<Uri[]> filePick;
+
+  private final ActivityResultLauncher<String[]> picker =
+      registerForActivityResult(new ActivityResultContracts.OpenDocument(), uri -> {
+        if (filePick == null) return;
+        filePick.onReceiveValue(uri == null ? null : new Uri[]{uri});
+        filePick = null;
+      });
 
   // ---------------------------------------------------------------- Start
 
@@ -99,6 +113,25 @@ public class MainActivity extends AppCompatActivity {
       }
     });
 
+    // Ohne das passiert beim Dateiauswahl-Feld der App schlicht nichts.
+    web.setWebChromeClient(new WebChromeClient() {
+      @Override
+      public boolean onShowFileChooser(WebView v, ValueCallback<Uri[]> cb, FileChooserParams params) {
+        if (filePick != null) filePick.onReceiveValue(null);
+        filePick = cb;
+        try {
+          // Alle Dateitypen zeigen: manche Dateimanager kennen .json nicht und
+          // wuerden die Sicherung sonst ausgrauen. Die App prueft den Inhalt selbst.
+          picker.launch(new String[]{"*/*"});
+          return true;
+        } catch (Exception e) {
+          filePick = null;
+          cb.onReceiveValue(null);
+          return false;
+        }
+      }
+    });
+
     web.addJavascriptInterface(new Bridge(), "MediTracker");
 
     if (state != null) web.restoreState(state);
@@ -123,6 +156,15 @@ public class MainActivity extends AppCompatActivity {
   protected void onResume() {
     super.onResume();
     maybeCheck();
+  }
+
+  @Override
+  protected void onDestroy() {
+    if (filePick != null) {
+      filePick.onReceiveValue(null);
+      filePick = null;
+    }
+    super.onDestroy();
   }
 
   @Override
