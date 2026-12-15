@@ -3083,8 +3083,11 @@ async function gPull(){if(!gOn()||!G.id)return;
     const f=g.files&&g.files[GFILE];if(!f)throw new Error('Datei fehlt in der Ablage');
     let txt=f.content;if(f.truncated&&f.raw_url)txt=await (await fetch(f.raw_url)).text();
     let body;try{body=await gDec(txt,G.pw)}catch(e){throw new Error('Passwort passt nicht zu dieser Ablage')}
+    const mine=Object.keys(db.days).some(k=>dayHas(db.days[k]));
     const add=mergeDays(body.days);
-    if(body.settings){const keep=db.settings.imports;db.settings={...db.settings,...body.settings};db.settings.imports=keep}
+    /* Einstellungen nur übernehmen, solange dieses Gerät noch keine eigenen Einträge hat.
+       Sonst überschreibt ein frisch eingerichtetes Gerät die eigenen Grenzen und Wirkzeiten. */
+    if(body.settings&&!mine){const keep=db.settings.imports;db.settings={...db.settings,...body.settings};db.settings.imports=keep}
     save();fillSettings();renderAll();renderDInfo();renderImports();
     gSet(add?`${add} Einnahmen vom anderen Gerät übernommen · ${gTime(Date.now())}`:'Alles auf demselben Stand · '+gTime(Date.now()));
     gPush()}
