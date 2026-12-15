@@ -14,11 +14,19 @@ und laeuft komplett offline auf dem Handy.
 
 ## App aktualisieren
 
-`docs/index.html` ersetzen und committen. GitHub baut dann automatisch eine
-neue APK. Damit die Installation die alte ueberschreibt, in `app/build.gradle`
-`versionCode` um 1 erhoehen.
+Ab Version 1.2 aktualisiert sich die App selbst: Sie schaut hoechstens alle
+sechs Stunden nach, ob `docs/index.html` im Repository neuer ist, holt die
+Datei im Hintergrund und benutzt sie ab dem naechsten Start. Eine neue APK
+braucht es dafuer nicht. In den Einstellungen unter **Daten → App-Updates**
+laesst sich das abschalten oder von Hand ausloesen.
 
-Deine eingetragenen Daten bleiben beim Update erhalten.
+Dafuer muss das Repository oeffentlich sein; die App holt die Datei ohne
+Anmeldung von `raw.githubusercontent.com`.
+
+Eine neue APK ist nur noetig, wenn sich die Android-Huelle in `app/` aendert.
+Dann `versionCode` in `app/build.gradle` um 1 erhoehen.
+
+Deine eingetragenen Daten bleiben bei jedem Update erhalten.
 
 ## Aufbau
 

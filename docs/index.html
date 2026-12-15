@@ -1356,6 +1356,11 @@ html[data-skin=glass] .refs{backdrop-filter:blur(26px) saturate(190%) brightness
     <label class="f">Collage leeren <button type="button" id="cImgClear">Bilder entfernen</button></label></div>
   </section>
   <section data-pp="data" hidden>
+   <div class="pgrp" id="updGrp" hidden><div class="pgt">App-Updates</div>
+    <div class="info" style="margin-top:0" id="updTxt">—</div>
+    <label class="f">Automatisch im Hintergrund aktualisieren <input type="checkbox" id="updAuto" style="min-height:20px;width:20px"></label>
+    <div class="adds"><button class="pri" type="button" id="updNow">Jetzt nach Updates suchen</button><button type="button" id="updApply" hidden>Neue Fassung jetzt laden</button></div>
+    <div class="info">Die App holt sich neue Fassungen selbst aus dem Repository. Dafür ist keine neue Installation nötig; eine geholte Fassung gilt ab dem nächsten Start. Deine Einträge bleiben dabei unberührt.</div></div>
    <div class="pgrp" id="appGrp" hidden><div class="pgt">Als App</div><div class="info" style="margin-top:0" id="appTxt">Installiert diese Seite als eigene App auf deinem Computer, mit eigenem Fenster und Symbol.</div><div class="adds"><button class="pri" type="button" id="instBtn">Als App installieren</button></div></div>
    <div class="pgrp"><div class="pgt">Exportieren</div>
     <div class="dact">
@@ -3128,6 +3133,21 @@ function appIcon(){const c=document.createElement('canvas');c.width=c.height=256
 const tick=()=>{const n=new Date();$('clock').innerHTML=String(n.getHours()).padStart(2,'0')+':'+String(n.getMinutes()).padStart(2,'0')+'<small>'+String(n.getSeconds()).padStart(2,'0')+'</small>'};tick();setInterval(tick,1000);
 setInterval(()=>{if(cur===iso(new Date())&&view==='today'){renderNow();draw();renderN()}},60000);
 fillSettings();applyLook();buildPick();mgOpts();drawCollage();setView('today');
+/* App-Updates: nur in der Android-Huelle sichtbar, die das Objekt MediTracker bereitstellt. */
+(()=>{const B=window.MediTracker,g=$('updGrp');if(!B||!g)return;g.hidden=false;
+ const txt=$('updTxt'),box=$('updAuto'),btn=$('updNow'),rel=$('updApply');
+ const when=t=>!t?'noch nie':new Date(t).toLocaleString('de-CH',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'});
+ const show=()=>{let i={};try{i=JSON.parse(B.info())}catch(e){}
+  box.checked=i.auto!==false;
+  txt.textContent=`App-Version ${i.app||'?'} · Inhalt ${i.running==='geladen'?'selbst geholt':'mitgeliefert'} · zuletzt geprüft ${when(i.checked)}`};
+ show();
+ box.onchange=()=>{B.setAuto(box.checked);show()};
+ btn.onclick=()=>{btn.disabled=true;btn.textContent='suche …';B.checkNow()};
+ rel.onclick=()=>B.reloadApp();
+ addEventListener('mt-update',e=>{const d=e.detail||{},r=d.result||'';
+  btn.disabled=false;btn.textContent='Jetzt nach Updates suchen';show();
+  if(r==='neu'){rel.hidden=false;if(d.manual)toast('Neue Fassung geholt',null)}
+  else if(d.manual)toast(r==='aktuell'?'Du hast die neuste Fassung':r,null)})})();
 /* Zugeklappte Abschnitte merken. Auf dem Handy startet die Zeitleiste zugeklappt,
    weil sie viel Platz braucht; einmal aufklappen genuegt, dann bleibt sie offen. */
 (()=>{let st={};try{st=JSON.parse(localStorage.getItem('mt-sec')||'{}')}catch(e){}
