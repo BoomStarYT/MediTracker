@@ -1325,6 +1325,21 @@ html[data-skin=glass] .refs{backdrop-filter:blur(26px) saturate(190%) brightness
  .nowit{padding:10px 11px;gap:5px}
  .nowv{font-size:22px}
 }
+/* ================= Statusleiste oben: nichts mehr abgeschnitten =================
+   --st ist der Abstand zur Statusleiste. Meldet die Android-Hülle keinen Wert,
+   setzt das Skript unten einen Ersatzwert (Klasse sbfb). */
+:root{--st:max(env(safe-area-inset-top,0px),var(--sat,0px),var(--satfb,0px))}
+html.sbfb{--satfb:36px}
+html .wrap{padding-top:calc(18px + var(--st))}
+@media(max-width:700px){html .wrap{padding-top:calc(12px + var(--st))}}
+html[data-skin=m3] .wrap{padding-top:0}
+html[data-skin=m3] .appbar{padding-top:var(--st)}
+.phead{padding-top:var(--st)}
+.kbd{padding-top:calc(16px + var(--st))}
+.kbox{max-height:calc(100dvh - var(--st) - 32px)}
+@media(max-width:640px){#mdSheet{max-height:min(94vh,calc(100dvh - var(--st) - 10px))}}
+@media(max-width:700px){.asheet{max-height:min(92dvh,calc(100dvh - var(--st) - 10px))}}
+.tpinfo{max-height:min(70vh,520px,calc(100dvh - var(--st) - 16px))}
 </style>
 </head>
 <body>
@@ -3282,6 +3297,11 @@ if(gOn()&&G.id)gPull();
   if(d.id in st)d.open=!!st[d.id];else if(eng&&d.id==='tlBox')d.open=false;
   d.addEventListener('toggle',()=>{st[d.id]=d.open;try{localStorage.setItem('mt-sec',JSON.stringify(st))}catch(e){}})})})();
 
+/* Statusleiste: Gibt die Android-Hülle keinen Abstand nach oben an, Ersatzwert nutzen. */
+(()=>{if(!window.MediTracker)return;const R=document.documentElement,p=document.createElement('div');
+ p.style.cssText='position:fixed;top:0;left:0;width:0;height:0;visibility:hidden;pointer-events:none;padding-top:max(env(safe-area-inset-top,0px),var(--sat,0px))';document.body.appendChild(p);
+ const chk=()=>{R.classList.toggle('sbfb',(parseFloat(getComputedStyle(p).paddingTop)||0)<1)};
+ chk();setTimeout(chk,800);addEventListener('resize',chk)})();
 if(location.hostname.endsWith('github.io')&&'serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
 
 }
